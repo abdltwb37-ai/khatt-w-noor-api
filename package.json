@@ -1,0 +1,8 @@
+{
+  "name": "khatt-w-noor-server",
+  "version": "1.0.0",
+  "dependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "^5.1.0",
+    "playwright": "^1.50.0"
+  }
+}
