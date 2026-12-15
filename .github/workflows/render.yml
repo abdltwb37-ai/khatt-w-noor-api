@@ -25,7 +25,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
-          pip install -q numpy scipy faster-whisper playwright requests
+          pip install --break-system-packages -q numpy scipy faster-whisper playwright requests
           npm install --silent
           npx playwright install-deps chromium
           npx playwright install chromium
@@ -42,7 +42,7 @@ jobs:
           from pathlib import Path
 
           event = os.environ.get("EVENT_NAME", "")
-          payload = json.loads(os.environ.get("PAYLOAD_JSON") or "{}")
+          payload = json.loads(os.environ.get("PAYLOAD_JSON") or "{}") or {}
 
           default_beats = """const BEATS = [
             { d: 2.5, bg: 'peach', text: 'تم تشغيل *API* خط ونور', scroll: 30, sfx: [[.3, 'step', -8], [.8, 'step', -8]],
@@ -52,22 +52,21 @@ jobs:
           ];"""
 
           if event == "repository_dispatch":
-              aspect = payload.get("aspect", "9:16")
-              beats_code = (payload.get("beats_code") or default_beats).strip()
+            aspect = payload.get("aspect", "9:16")
+            beats_code = (payload.get("beats_code") or default_beats).strip()
           else:
-              aspect = os.environ.get("INPUT_ASPECT") or "9:16"
-              beats_code = (os.environ.get("INPUT_BEATS") or default_beats).strip()
+            aspect = os.environ.get("INPUT_ASPECT") or "9:16"
+            beats_code = (os.environ.get("INPUT_BEATS") or default_beats).strip()
 
           if beats_code.startswith("["):
-              beats_code = f"const BEATS = {beats_code};"
-
+            beats_code = f"const BEATS = {beats_code};"
           SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080), "4:5": (1080, 1350)}
           W, H = SIZES.get(aspect, (1080, 1920))
 
           work = Path("work")
           work.mkdir(exist_ok=True)
           for f in ["engine.js", "render.js", "sync.py", "sfx.py"]:
-              os.symlink(Path(f).resolve(), work / f)
+            os.symlink(Path(f).resolve(), work / f)
           os.symlink(Path("node_modules").resolve(), work / "node_modules")
 
           html = f"""<!doctype html><html><head><meta charset="utf-8">
@@ -97,24 +96,24 @@ jobs:
           vpath = None
 
           if voice_url:
-              r = requests.get(voice_url, timeout=60)
-              r.raise_for_status()
-              vpath = work / "voice_in.mp3"
-              vpath.write_bytes(r.content)
+            r = requests.get(voice_url, timeout=60)
+            r.raise_for_status()
+            vpath = work / "voice_in.mp3"
+            vpath.write_bytes(r.content)
           elif voice_b64:
-              vpath = work / "voice_in.mp3"
-              vpath.write_bytes(base64.b64decode(voice_b64))
+            vpath = work / "voice_in.mp3"
+            vpath.write_bytes(base64.b64decode(voice_b64))
 
           if vpath and vpath.exists():
-              subprocess.run(
-                  "mkdir -p /tmp/asr/pkg /tmp/asr/small && cd /tmp/asr/pkg && "
-                  "for p in 0 1 2 3; do npm pack @skillninja/shortmovie-telop-model-p$p@1.0.0 --silent && mkdir -p x$p && tar xzf skillninja-shortmovie-telop-model-p$p-1.0.0.tgz -C x$p; done && "
-                  "cat x0/package/model.bin.part0 x1/package/model.bin.part1 x2/package/model.bin.part2 x3/package/model.bin.part3 > /tmp/asr/small/model.bin && "
-                  "cp x0/package/{config.json,tokenizer.json,vocabulary.json,preprocessor_config.json} /tmp/asr/small/ && rm -rf /tmp/asr/pkg",
-                  shell=True, check=False
-              )
-              subprocess.run(["node", "render.js", "scene.html", "out", "--meta", str(W), str(H)], cwd=work, check=True)
-              subprocess.run(["python3", "-I", "sync.py", vpath.name, "out/meta.json", "timing.js", "0.35", "1.3"], cwd=work, check=True)
+            subprocess.run(
+              "mkdir -p /tmp/asr/pkg /tmp/asr/small && cd /tmp/asr/pkg && "
+              "for p in 0 1 2 3; do npm pack @skillninja/shortmovie-telop-model-p$p@1.0.0 --silent && mkdir -p x$p && tar xzf skillninja-shortmovie-telop-model-p$p-1.0.0.tgz -C x$p; done && "
+              "cat x0/package/model.bin.part0 x1/package/model.bin.part1 x2/package/model.bin.part2 x3/package/model.bin.part3 > /tmp/asr/small/model.bin && "
+              "cp x0/package/{config.json,tokenizer.json,vocabulary.json,preprocessor_config.json} /tmp/asr/small/ && rm -rf /tmp/asr/pkg",
+              shell=True, check=False
+            )
+            subprocess.run(["node", "render.js", "scene.html", "out", "--meta", str(W), str(H)], cwd=work, check=True)
+            subprocess.run(["python3", "-I", "sync.py", vpath.name, "out/meta.json", "timing.js", "0.35", "1.3"], cwd=work, check=True)
 
           subprocess.run(["node", "render.js", "scene.html", "out", "--meta", str(W), str(H)], cwd=work, check=True)
           meta = json.loads((work / "out/meta.json").read_text(encoding="utf-8"))
@@ -124,35 +123,35 @@ jobs:
           subprocess.run(["node", "render.js", "scene.html", "frames", "30", "4", str(W), str(H)], cwd=work, check=True)
 
           if vpath and vpath.exists():
-              cmd = [
-                  "ffmpeg", "-y", "-framerate", "30", "-i", "frames/%05d.jpg",
-                  "-i", vpath.name, "-i", "out/sfx.wav",
-                  "-filter_complex",
-                  "[1:a]aformat=channel_layouts=stereo,adelay=350|350,apad[v];[2:a]volume=0.45[s];[v][s]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=11[a]",
-                  "-map", "0:v", "-map", "[a]",
-                  "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
-                  "-c:a", "aac", "-b:a", "192k", "-t", str(dur), "-movflags", "+faststart", "out/final.mp4"
-              ]
+            cmd = [
+              "ffmpeg", "-y", "-framerate", "30", "-i", "frames/%05d.jpg",
+              "-i", vpath.name, "-i", "out/sfx.wav",
+              "-filter_complex",
+              "[1:a]aformat=channel_layouts=stereo,adelay=350|350,apad[v];[2:a]volume=0.45[s];[v][s]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=11[a]",
+              "-map", "0:v", "-map", "[a]",
+              "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+              "-c:a", "aac", "-b:a", "192k", "-t", str(dur), "-movflags", "+faststart", "out/final.mp4"
+            ]
           else:
-              cmd = [
-                  "ffmpeg", "-y", "-framerate", "30", "-i", "frames/%05d.jpg",
-                  "-i", "out/sfx.wav",
-                  "-map", "0:v", "-map", "1:a",
-                  "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
-                  "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", "out/final.mp4"
-              ]
+            cmd = [
+              "ffmpeg", "-y", "-framerate", "30", "-i", "frames/%05d.jpg",
+              "-i", "out/sfx.wav",
+              "-map", "0:v", "-map", "1:a",
+              "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+              "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", "out/final.mp4"
+            ]
           subprocess.run(cmd, cwd=work, check=True)
 
           tg_token = payload.get("telegram_bot_token", "")
           tg_chat = payload.get("telegram_chat_id", "")
           if tg_token and tg_chat:
-              with open("work/out/final.mp4", "rb") as vf:
-                  requests.post(
-                      f"https://api.telegram.org/bot{tg_token}/sendVideo",
-                      data={"chat_id": tg_chat, "caption": f"✅ الفيديو جاهز ({aspect} | {dur}s)"},
-                      files={"video": ("final.mp4", vf, "video/mp4")},
-                      timeout=90
-                  )
+            with open("work/out/final.mp4", "rb") as vf:
+              requests.post(
+                f"https://api.telegram.org/bot{tg_token}/sendVideo",
+                data={"chat_id": tg_chat, "caption": f"✅ الفيديو جاهز ({aspect} | {dur}s)"},
+                files={"video": ("final.mp4", vf, "video/mp4")},
+                timeout=90
+              )
           EOF
 
       - name: Upload MP4 Artifact
