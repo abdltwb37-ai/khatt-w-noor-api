@@ -24,8 +24,8 @@ jobs:
       - name: Install FFmpeg, Node & Python dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
-          pip install --break-system-packages -q numpy scipy faster-whisper playwright requests
+          sudo apt-get install -y -qq ffmpeg python3-numpy python3-scipy
+          sudo python3 -m pip install --break-system-packages -q numpy scipy faster-whisper playwright requests
           npm install --silent
           npx playwright install-deps chromium
           npx playwright install chromium
